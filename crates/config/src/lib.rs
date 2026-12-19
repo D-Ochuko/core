@@ -1754,6 +1754,9 @@ pub struct WebhookDestination {
     /// Comma-separated hosts that bypass `proxy`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub no_proxy: Option<String>,
+    /// Optional body compression. Currently supported: `gzip`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compression: Option<String>,
     /// Extra HTTP headers. Values support `${ENV_VAR}` interpolation.
     #[serde(default, skip_serializing_if = "WebhookHeaders::is_empty")]
     pub headers: WebhookHeaders,
@@ -2032,6 +2035,11 @@ impl WebhookDestination {
         }
         if self.max_per_second == Some(0) {
             problems.push(format!("{} must be greater than zero", field("max_per_second")));
+        }
+        if let Some(compression) = &self.compression {
+            if !compression.eq_ignore_ascii_case("gzip") {
+                problems.push(format!("{} must be \"gzip\" when set", field("compression")));
+            }
         }
         problems
     }
