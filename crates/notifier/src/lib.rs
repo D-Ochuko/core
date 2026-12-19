@@ -406,6 +406,10 @@ pub async fn send_to_destination_cached_named(
         destination.content_type.as_deref(),
         Some(cache),
     )?;
+    let mut headers = destination.headers.clone();
+    if let Some(key) = &destination.api_key {
+        headers.0.insert("Authorization".to_owned(), format!("GenieKey {}", key));
+    }
     let client = destination_client(client, destination)?;
     deliver(
         &client,
@@ -413,7 +417,7 @@ pub async fn send_to_destination_cached_named(
         rendered.body,
         &rendered.content_type,
         destination.secret.as_deref(),
-        &destination.headers,
+        &headers,
         payload,
         shutdown,
     )

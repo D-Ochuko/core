@@ -1582,6 +1582,8 @@ pub enum WebhookFormat {
     Pagerduty,
     /// Microsoft Teams Incoming Webhook / Workflows message with an Adaptive Card.
     Teams,
+    /// Opsgenie Alert API v2.
+    Opsgenie,
     /// User-defined body rendered from `template` or `template_file`.
     Template,
 }
@@ -1594,6 +1596,7 @@ impl WebhookFormat {
             WebhookFormat::Discord => "discord",
             WebhookFormat::Pagerduty => "pagerduty",
             WebhookFormat::Teams => "teams",
+            WebhookFormat::Opsgenie => "opsgenie",
             WebhookFormat::Template => "template",
         }
     }
@@ -1606,6 +1609,7 @@ impl WebhookFormat {
         WebhookFormat::Discord,
         WebhookFormat::Pagerduty,
         WebhookFormat::Teams,
+        WebhookFormat::Opsgenie,
         WebhookFormat::Template,
     ];
 
@@ -1764,6 +1768,9 @@ pub struct WebhookDestination {
     /// Supports `${ENV_VAR}` interpolation.
     #[serde(default)]
     pub routing_key: Option<String>,
+    /// Opsgenie integration API key. Supports `${ENV_VAR}` interpolation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub api_key: Option<String>,
     /// Body template for `format = "template"` (minijinja syntax; values are
     /// JSON-escaped). Mutually exclusive with `template_file`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1958,6 +1965,12 @@ impl WebhookDestination {
                 "{} is only used when format is \"pagerduty\"",
                 field("routing_key")
             )),
+            _ => {}
+        }
+        let has_api_key = self.api_key.as_deref().is_some_and(|k| !k.trim().is_empty());
+        match (self.format, has_api_key) {
+            (WebhookFormat::Opsgenie, false) => problems.push(format!("{} is required when format is \"opsgenie\"", field("api_key"))),
+            (format, true) if format != WebhookFormat::Opsgenie => problems.push(format!("{} is only used when format is \"opsgenie\"", field("api_key"))),
             _ => {}
         }
         match (self.format, &self.template) {
