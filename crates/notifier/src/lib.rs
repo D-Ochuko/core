@@ -149,6 +149,14 @@ fn destination_client_with_reader(
         return Ok(client.clone());
     }
     let mut builder = Client::builder().timeout(Duration::from_secs(15));
+    if let Some(proxy) = &destination.proxy {
+        let mut configured = reqwest::Proxy::all(proxy)
+            .map_err(|e| anyhow!("invalid destination proxy: {}", e))?;
+        if let Some(no_proxy) = &destination.no_proxy {
+            configured = configured.no_proxy(no_proxy);
+        }
+        builder = builder.proxy(configured);
+    }
     if let (Some(cert), Some(key)) = (&destination.client_cert, &destination.client_key) {
         let mut pem = read(cert)?;
         pem.push(b'\n');

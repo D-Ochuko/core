@@ -1748,6 +1748,12 @@ pub struct WebhookDestination {
     /// Maximum delivery rate for this destination, in requests per second.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_per_second: Option<u32>,
+    /// Explicit HTTP proxy for this destination.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proxy: Option<String>,
+    /// Comma-separated hosts that bypass `proxy`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_proxy: Option<String>,
     /// Extra HTTP headers. Values support `${ENV_VAR}` interpolation.
     #[serde(default, skip_serializing_if = "WebhookHeaders::is_empty")]
     pub headers: WebhookHeaders,
@@ -2591,6 +2597,12 @@ pub struct AppConfig {
     /// Default: false.
     #[serde(default)]
     pub http_connection_verbose: Option<bool>,
+    /// Explicit proxy for Horizon and RPC requests.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proxy: Option<String>,
+    /// Comma-separated hosts that bypass `proxy`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_proxy: Option<String>,
     /// Maximum number of `[[contracts]]` entries (1–10000). Default: 100.
     /// Raise it only when the Horizon instance (typically your own) can take
     /// the extra polling load.
@@ -2666,6 +2678,8 @@ impl Default for AppConfig {
             http_pool_max_idle_per_host: DEFAULT_HTTP_POOL_MAX_IDLE_PER_HOST,
             http_tcp_keepalive_secs: DEFAULT_HTTP_TCP_KEEPALIVE_SECS,
             http_connection_verbose: None,
+            proxy: None,
+            no_proxy: None,
             max_contracts: None,
             max_pages_per_cycle: None,
             concurrency: None,
