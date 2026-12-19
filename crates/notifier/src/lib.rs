@@ -15,6 +15,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -28,6 +29,23 @@ pub mod kyc_auth;
 pub use kyc_auth::verify_kyc_webhook;
 
 const MAX_ATTEMPTS: u32 = 3;
+static DESTINATION_RATE_LIMITS: std::sync::OnceLock<Mutex<HashMap<String, std::time::Instant>>> =
+    std::sync::OnceLock::new();
+
+async fn throttle_destination(destination: &WebhookDestination) {
+    let Some(rate) = destination.max_per_second.filter(|rate| *rate > 0) else { return };
+    let interval = Duration::from_secs_f64(1.0 / rate as f64);
+    let limits = DESTINATION_RATE_LIMITS.get_or_init(|| Mutex::new(HashMap::new()));
+    let wait = {
+        let mut guard = limits.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let now = std::time::Instant::now();
+        let next = guard.get(&destination.url).copied().unwrap_or(now);
+        let wait = next.saturating_duration_since(now);
+        guard.insert(destination.url.clone(), next.max(now) + interval);
+        wait
+    };
+    if !wait.is_zero() { tokio::time::sleep(wait).await; }
+}
 
 /// Default `Content-Type` for webhook bodies.
 pub const DEFAULT_CONTENT_TYPE: &str = "application/json";
@@ -294,6 +312,7 @@ pub async fn send_to_destination_with_client_named(
     payload: &AlertPayload,
     shutdown: oneshot::Receiver<()>,
 ) -> Result<DeliveryResult> {
+    throttle_destination(destination).await;
     let destination_label = destination_metric_label(destination, name);
     let span = span!(
         Level::INFO,

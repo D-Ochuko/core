@@ -1745,6 +1745,9 @@ pub struct WebhookDestination {
     /// Body shape: `txwatch` (default), `slack`, `discord`, `pagerduty` or `template`.
     #[serde(default)]
     pub format: WebhookFormat,
+    /// Maximum delivery rate for this destination, in requests per second.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_per_second: Option<u32>,
     /// Extra HTTP headers. Values support `${ENV_VAR}` interpolation.
     #[serde(default, skip_serializing_if = "WebhookHeaders::is_empty")]
     pub headers: WebhookHeaders,
@@ -2020,6 +2023,9 @@ impl WebhookDestination {
                 "{} may not contain empty entries",
                 field("rule_types")
             ));
+        }
+        if self.max_per_second == Some(0) {
+            problems.push(format!("{} must be greater than zero", field("max_per_second")));
         }
         problems
     }
